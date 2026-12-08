@@ -1,0 +1,30 @@
+# Estado de Terraform: contiene contrasenas generadas (RDS, usuarios de
+# Cognito, token de k3s). Nunca debe entrar al repositorio.
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+crash.log
+crash.*.log
+
+# Variables con valores concretos del entorno (correo de alertas, IP).
+*.tfvars
+*.tfvars.json
+!ejemplo.tfvars
+
+# Credenciales y kubeconfig descargados en tiempo de ejecucion.
+kubeconfig*.yaml
+*.pem
+*.key
+
+# Artefactos de las pruebas.
+tests/load/resultados/
+spark/data/salida/
+
+# Artefactos del plan de Terraform
+plan.tfplan
+plan.json
+
+# Cache de Python generada al validar los scripts.
+__pycache__/
+*.pyc

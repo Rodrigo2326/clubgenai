@@ -1,0 +1,90 @@
+#############################################################################
+# rag-api — Escalado horizontal y presupuesto de interrupciones
+#
+# Resuelve el tercer problema del caso: hoy la caja aprovisiona capacidad a
+# mano. Aqui el numero de replicas sigue a la demanda sin que nadie intervenga.
+#
+# Requiere metrics-server (para CPU y memoria) y prometheus-adapter (para la
+# metrica de concurrencia). El Makefile instala los dos. Sin ellos el HPA se
+# queda en <unknown> y no escala.
+#############################################################################
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: rag-api
+  namespace: qai
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rag-api
+
+  minReplicas: 3
+  maxReplicas: 10
+
+  # El HPA toma el MAYOR numero de replicas que pida cualquiera de estas
+  # metricas. El orden de abajo es el de importancia real para este servicio.
+  metrics:
+    # --- La que de verdad decide -----------------------------------------
+    #
+    # Peticiones que cada pod esta atendiendo a la vez. Es la unica senal que
+    # refleja la saturacion de rag-api, porque el servicio pasa casi toda la
+    # peticion esperando la respuesta de Bedrock en lugar de calcular.
+    #
+    # Medido en AWS el 30 de noviembre: con 25 usuarios concurrentes la CPU
+    # se quedo en el 4 %, el HPA no movio una sola replica y la latencia p95
+    # subio a 7,2 s contra un objetivo de 3 s. El servicio estaba saturado
+    # con el procesador en reposo.
+    #
+    # Por que 4: cada peticion al modelo tarda entre 2 y 4 s. Con 4 en vuelo
+    # por pod, el cuarto cliente espera ya unos 3 s, que es el objetivo de
+    # latencia del caso. Pasar de ahi lo incumple, asi que ese es el punto
+    # donde conviene añadir una replica y no mas tarde.
+    - type: Pods
+      pods:
+        metric:
+          name: peticiones_en_curso
+        target:
+          type: AverageValue
+          averageValue: "4"
+
+    # --- Redes de seguridad ----------------------------------------------
+    #
+    # Se mantienen porque cubren fallos que la concurrencia no ve: una
+    # respuesta enorme que dispare el uso de CPU, o una fuga de memoria. No
+    # se espera que sean las que disparen el escalado.
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 75
+
+  behavior:
+    scaleUp:
+      # Reaccion rapida: la prueba de carga con k6 sube la demanda en segundos
+      # y el escalado tiene que verse durante la demostracion.
+      stabilizationWindowSeconds: 15
+      policies:
+        - type: Percent
+          value: 100 # como mucho duplicar
+          periodSeconds: 20
+        - type: Pods
+          value: 3
+          periodSeconds: 20
+      selectPolicy: Max
+
+    scaleDown:
+      # Bajada prudente: evita quedarse corto si la carga vuelve enseguida.
+      stabilizationWindowSeconds: 180
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60

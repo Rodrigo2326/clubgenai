@@ -1,0 +1,31 @@
+#############################################################################
+# Ingress
+#
+# Traefik viene incluido en k3s. El ALB de AWS reparte el trafico hacia el
+# puerto 80 de cada nodo, donde escucha Traefik, y este enruta al Service.
+#
+#   Internet -> ALB -> nodo:80 (Traefik) -> Service rag-api -> pods
+#
+# No se crea ningun registro DNS: se usa el nombre que genera el ALB, tal como
+# pide el enunciado.
+#############################################################################
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rag-api
+  namespace: qai
+  annotations:
+    # Las respuestas del modelo pueden tardar; sin esto Traefik cortaria.
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rag-api
+                port:
+                  number: 80

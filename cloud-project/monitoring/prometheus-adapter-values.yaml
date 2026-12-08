@@ -1,0 +1,78 @@
+#############################################################################
+# prometheus-adapter — escalar por concurrencia, no por CPU
+#
+# El HPA de Kubernetes solo sabe de CPU y memoria. Para escalar por cualquier
+# otra cosa hace falta alguien que publique la API custom.metrics.k8s.io, y
+# eso es lo que hace este adaptador: traduce consultas de Prometheus en
+# metricas que el HPA puede leer.
+#
+# Por que hace falta aqui:
+#
+#   La prueba de carga del 30 de noviembre dejo 25 usuarios concurrentes
+#   contra rag-api. La CPU se quedo en el 4 % y el HPA no movio una sola
+#   replica, mientras la latencia p95 subia a 7,2 s contra un objetivo de 3 s.
+#
+#   No era un umbral mal puesto. rag-api pasa casi toda la peticion ESPERANDO
+#   la respuesta de Bedrock; no calcula nada. Un servicio asi puede estar
+#   completamente saturado con la CPU en reposo, porque lo que se agota no es
+#   el procesador sino los huecos de atencion concurrente.
+#
+#   La metrica que si refleja la saturacion es ragapi_peticiones_en_curso,
+#   el Gauge que el adaptador de la aplicacion ya publicaba desde el primer
+#   dia y que hasta ahora solo se miraba en Grafana.
+#############################################################################
+
+prometheus:
+  # El servicio de Prometheus que levanta kube-prometheus-stack con
+  # fullnameOverride: monitoreo.
+  url: http://monitoreo-prometheus.monitoring.svc
+  port: 9090
+
+# La imagen por defecto pide poco, pero el LimitRange del namespace exige un
+# minimo y asignaria el maximo si no se declara nada.
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 192Mi
+
+rules:
+  # Se desactivan las reglas que trae el chart: generan cientos de metricas
+  # de contenedor que no usamos y hacen al adaptador consultar Prometheus
+  # constantemente.
+  default: false
+
+  custom:
+    # ---------------------------------------------------------------------
+    # peticiones_en_curso — la media de peticiones que cada pod esta
+    # atendiendo en este momento.
+    # ---------------------------------------------------------------------
+    #
+    # Se expone como metrica del objeto Service, que es lo que el HPA
+    # consulta con describedObject. El HPA divide el valor entre el numero
+    # de pods, asi que el objetivo se expresa por pod.
+    - seriesQuery: 'ragapi_peticiones_en_curso{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: { resource: namespace }
+          pod: { resource: pod }
+      name:
+        as: "peticiones_en_curso"
+      # avg y no sum: interesa cuanto carga lleva CADA pod. Con sum, añadir
+      # replicas no bajaria el valor y el HPA no convergeria nunca.
+      metricsQuery: 'avg(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+
+    # ---------------------------------------------------------------------
+    # peticiones_por_segundo — util como senal secundaria y para los paneles.
+    # ---------------------------------------------------------------------
+    - seriesQuery: 'ragapi_peticiones_total{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: { resource: namespace }
+          pod: { resource: pod }
+      name:
+        matches: "^ragapi_peticiones_total$"
+        as: "peticiones_por_segundo"
+      metricsQuery: 'sum(rate(<<.Series>>{<<.LabelMatchers>>}[2m])) by (<<.GroupBy>>)'

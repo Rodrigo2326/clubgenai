@@ -1,0 +1,67 @@
+#############################################################################
+# rag-api — Service, ConfigMap e Ingress
+#
+# El Service es el balanceo interno de Kubernetes: una IP virtual que reparte
+# entre las replicas sanas. Es lo que pide el modulo 2 como "balanceo".
+#############################################################################
+apiVersion: v1
+kind: Service
+metadata:
+  name: rag-api
+  namespace: qai
+  labels:
+    app: rag-api
+spec:
+  type: ClusterIP
+  selector:
+    app: rag-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+#############################################################################
+# Configuracion
+#
+# Mismos nombres de variable que usa la Lambda en produccion; valores que
+# apuntan SOLO a recursos de demostracion. El Makefile sustituye los
+# marcadores por las salidas de Terraform antes de aplicar.
+#############################################################################
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rag-api-config
+  namespace: qai
+data:
+  # --- NoSQL: tablas de demo, no las de produccion -------------------------
+  BOTS_TABLE: "qai-demo-bots"
+  CHATS_TABLE: "qai-demo-chats"
+  CHATS_SESSION_INDEX: "sessionId-createdAt-index"
+  KB_FOLDERS_TABLE: "qai-demo-kb-folders"
+
+  # --- Objetos: bucket de demo --------------------------------------------
+  # Vacio a proposito. El nombre lleva un sufijo aleatorio que solo se
+  # conoce tras "terraform apply", asi que "make deploy-qai" regenera este
+  # ConfigMap desde las salidas de Terraform. Un marcador tipo REEMPLAZAR_*
+  # seria peor que vacio: no es un valor falso evidente, es un valor valido
+  # y erroneo. Ese error ya costo una sesion con COGNITO_USER_POOL_ID.
+  DOCS_BUCKET: ""
+
+  # --- Base de conocimiento propia de la demostracion ----------------------
+  # Igual: se rellena tras crear la base de conocimiento de la demo.
+  KNOWLEDGE_BASE_ID: ""
+
+  # --- Modelos -------------------------------------------------------------
+  # Nova Lite para clasificar intencion: es el mas barato del catalogo y la
+  # clasificacion se invoca en cada mensaje.
+  INTENT_MODEL_ID: "us.amazon.nova-lite-v1:0"
+  CHAT_HISTORY_TURNS: "6"
+
+  # --- Identidad de la demostracion ----------------------------------------
+  # Vacios a proposito: asi el entorno local de kind funciona sin Cognito. El
+  # Makefile los rellena con las salidas de Terraform al desplegar en AWS
+  # (objetivo "k8s-config"). Con el valor vacio, el adaptador no exige token;
+  # con un user pool real, lo valida.
+  COGNITO_USER_POOL_ID: ""
+  COGNITO_CLIENT_ID: ""

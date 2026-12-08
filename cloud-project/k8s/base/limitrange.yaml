@@ -1,0 +1,102 @@
+#############################################################################
+# Limites por contenedor
+#
+# Complementa a las cuotas: mientras ResourceQuota limita el namespace entero,
+# LimitRange actua sobre cada contenedor.
+#
+# Cumple dos funciones:
+#   1. Pone valores por defecto a los pods que no declaran recursos, de modo
+#      que ninguno pueda consumir sin control.
+#   2. Impide que un solo contenedor acapare la cuota del namespace.
+#
+# Es ademas lo que hace que la cuota funcione: con una ResourceQuota que fija
+# requests.cpu, Kubernetes RECHAZA cualquier pod sin requests declarados. El
+# LimitRange se los pone y evita ese rechazo.
+#############################################################################
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: limites-qai
+  namespace: qai
+spec:
+  limits:
+    - type: Container
+      default: # limite si el pod no lo declara
+        cpu: 500m
+        memory: 512Mi
+        ephemeral-storage: 500Mi
+      defaultRequest: # peticion si el pod no la declara
+        cpu: 100m
+        memory: 128Mi
+        ephemeral-storage: 100Mi
+      max: # techo por contenedor
+        cpu: "1"
+        memory: 1Gi
+        ephemeral-storage: 1Gi
+      min:
+        cpu: 50m
+        memory: 64Mi
+
+    - type: PersistentVolumeClaim
+      max:
+        storage: 2Gi
+      min:
+        storage: 1Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: limites-spark
+  namespace: spark
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "1"
+        memory: 2Gi
+        ephemeral-storage: 1Gi
+      defaultRequest:
+        cpu: 250m
+        memory: 512Mi
+        ephemeral-storage: 200Mi
+      # Los workers de Spark necesitan mas memoria que la API: el job cachea
+      # el DataFrame base en memoria, que es justo lo que hay que demostrar.
+      max:
+        cpu: "1500m"
+        memory: 3Gi
+        ephemeral-storage: 4Gi
+      min:
+        cpu: 100m
+        memory: 256Mi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: limites-monitoring
+  namespace: monitoring
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 500m
+        memory: 1Gi
+      defaultRequest:
+        cpu: 100m
+        memory: 256Mi
+      max:
+        cpu: "1500m" # Prometheus necesita mas de 1 CPU de limite
+        memory: 3Gi
+      # Minimo mas bajo que en los otros namespaces a proposito: los
+      # exportadores de metricas (node-exporter, kube-state-metrics) son
+      # procesos diminutos que corren en CADA nodo. Obligarlos a reservar
+      # 50m y 64Mi desperdiciaria capacidad del cluster y, de hecho, impedia
+      # que el DaemonSet llegara a desplegarse.
+      min:
+        cpu: 10m
+        memory: 32Mi
+
+    - type: PersistentVolumeClaim
+      max:
+        storage: 10Gi
+      min:
+        storage: 1Gi

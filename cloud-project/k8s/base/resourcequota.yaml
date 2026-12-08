@@ -1,0 +1,79 @@
+#############################################################################
+# Cuotas por espacio de nombres
+#
+# Modulo 2 de la rubrica: "contenedores con cuotas de CPU, RAM, almacenamiento
+# y red". La cuota es el limite duro del namespace entero; el LimitRange
+# (limitrange.yaml) fija lo que puede pedir cada contenedor individual.
+#
+# Las cifras estan calculadas para un cluster de 3 nodos t3.medium: 6 vCPU y
+# 12 GiB en total, menos lo que consume el propio sistema. La suma de las tres
+# cuotas deja margen para que el programador siempre pueda colocar los pods
+# del sistema.
+#############################################################################
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cuota-qai
+  namespace: qai
+spec:
+  hard:
+    # La API escala hasta 10 replicas con 500m de limite cada una; el techo de
+    # 6 CPU permite ese pico mas Redis.
+    requests.cpu: "3"
+    requests.memory: 3Gi
+    limits.cpu: "6"
+    limits.memory: 6Gi
+
+    # Almacenamiento: solo Redis necesita volumen persistente.
+    persistentvolumeclaims: "2"
+    requests.storage: 3Gi
+
+    pods: "15"
+    services: "5"
+    # Un unico Service de tipo LoadBalancer en todo el namespace: el Ingress.
+    services.loadbalancers: "1"
+    configmaps: "10"
+    secrets: "10"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cuota-spark
+  namespace: spark
+spec:
+  hard:
+    # Un master ligero y dos workers de 1 CPU / 2 GiB cada uno.
+    requests.cpu: "2500m"
+    requests.memory: 5Gi
+    limits.cpu: "3"
+    limits.memory: 6Gi
+
+    persistentvolumeclaims: "1"
+    requests.storage: 2Gi
+
+    pods: "8"
+    services: "4"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cuota-monitoring
+  namespace: monitoring
+spec:
+  hard:
+    # Las peticiones se mantienen contenidas (es lo que reserva capacidad
+    # real), pero los limites suben: medido sobre el despliegue, Grafana
+    # consume 1600m de limite entre sus tres contenedores y Prometheus pide
+    # 1300m mas. Con un techo de 2 CPU el StatefulSet de Prometheus ni
+    # siquiera llegaba a crearse.
+    requests.cpu: "1200m"
+    requests.memory: 2560Mi
+    limits.cpu: "4"
+    limits.memory: 6Gi
+
+    # Prometheus y Grafana guardan su estado en volumenes gp3.
+    persistentvolumeclaims: "3"
+    requests.storage: 12Gi
+
+    pods: "12"
+    services: "8"

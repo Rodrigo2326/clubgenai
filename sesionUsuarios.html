@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sesiones de Usuarios | QAI Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #f1f5f9;
+      --surface:    #ffffff;
+      --surface-2:  #f8fafc;
+      --border:     #e2e8f0;
+      --border-2:   #cbd5e1;
+      --text:       #0f172a;
+      --text-2:     #334155;
+      --muted:      #64748b;
+      --muted-2:    #94a3b8;
+      --brand:      #6366f1;
+      --brand-dark: #4f46e5;
+      --brand-bg:   rgba(99, 102, 241, 0.08);
+      --brand-border: rgba(99, 102, 241, 0.3);
+      --green:      #10b981;
+      --green-bg:   rgba(16, 185, 129, 0.1);
+      --green-border: rgba(16, 185, 129, 0.35);
+      --radius-sm:  8px;
+      --radius-md:  12px;
+      --radius-lg:  16px;
+      --shadow-sm:  0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-md:  0 4px 12px rgba(0,0,0,0.06), 0 2px 4px rgba(0,0,0,0.04);
+      --shadow-lg:  0 10px 28px rgba(0,0,0,0.08), 0 4px 8px rgba(0,0,0,0.04);
+    }
+
+    body {
+      font-family: "Manrope", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .topbar-logo {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.3px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(99,102,241,0.4);
+    }
+    .topbar-brand {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+    .topbar-sep {
+      width: 1px; height: 22px;
+      background: var(--border);
+    }
+    .topbar-page {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #hello {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-2);
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-family: "Manrope", sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      border-color: var(--border-2);
+      background: var(--surface-2);
+    }
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: var(--brand-dark);
+      border-color: var(--brand-dark);
+    }
+    .btn-danger {
+      background: #fff;
+      border-color: #fca5a5;
+      color: #dc2626;
+    }
+    .btn-danger:hover {
+      background: #fef2f2;
+    }
+
+    /* ── Layout ── */
+    .page {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 24px 32px;
+    }
+
+    /* ── Page header ── */
+    .page-header {
+      margin-bottom: 20px;
+    }
+    .page-title {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .page-sub {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* ── Filters panel ── */
+    .filters-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 12px;
+      align-items: end;
+    }
+    .filter-group {}
+    .filter-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .filter-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: "Manrope", sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      outline: none;
+    }
+    .filter-input:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+      background: #fff;
+    }
+    .filter-input::placeholder { color: var(--muted-2); }
+    .filter-check-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .filter-check-wrap input[type="checkbox"] {
+      width: 16px; height: 16px;
+      border-radius: 4px;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+    .filter-check-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+
+    /* ── Main grid ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* ── Sessions column ── */
+    .sessions-col {}
+    .col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .col-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .col-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted-2);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .sessions-list {
+      display: grid;
+      gap: 8px;
+      max-height: calc(100vh - 260px);
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .sessions-list::-webkit-scrollbar { width: 4px; }
+    .sessions-list::-webkit-scrollbar-track { background: transparent; }
+    .sessions-list::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 4px; }
+
+    /* ── Session card ── */
+    .session-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: var(--shadow-sm);
+    }
+    .session-card:hover {
+      border-color: var(--brand-border);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+    .session-card.active {
+      border-color: var(--brand);
+      background: var(--brand-bg);
+      box-shadow: 0 0 0 1px var(--brand), var(--shadow-md);
+    }
+    .session-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .avatar {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+    .session-info { flex: 1; min-width: 0; }
+    .session-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .session-email {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .session-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .meta-item {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .meta-item strong {
+      color: var(--text-2);
+      font-weight: 700;
+    }
+    .session-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .msg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 9px;
+    }
+    .msg-badge svg { flex-shrink: 0; }
+    .time-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted-2);
+    }
+    .view-btn {
+      padding: 5px 12px;
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--brand);
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: "Manrope", sans-serif;
+    }
+    .view-btn:hover {
+      background: var(--brand-bg);
+      border-color: var(--brand-border);
+    }
+    .session-card.active .view-btn {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .empty-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+      opacity: 0.6;
+    }
+    .empty-text {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* ── Viewer column ── */
+    .viewer-col {}
+    .viewer-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      min-height: calc(100vh - 260px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Viewer header */
+    .viewer-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .viewer-avatar {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    }
+    .viewer-meta { flex: 1; min-width: 0; }
+    .viewer-user {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .viewer-session {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      font-family: "Menlo", "Consolas", monospace;
+    }
+    .viewer-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      flex-shrink: 0;
+    }
+    .viewer-placeholder {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .viewer-placeholder svg {
+      margin-bottom: 16px;
+      opacity: 0.4;
+    }
+    .viewer-placeholder-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text-2);
+    }
+    .viewer-placeholder-sub {
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* Messages area */
+    .msg-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .msg-area::-webkit-scrollbar { width: 4px; }
+    .msg-area::-webkit-scrollbar-track { background: transparent; }
+    .msg-area::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 4px; }
+
+    /* ── Message bubble ── */
+    .msg-pair {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .bubble-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .bubble-row.user { flex-direction: row-reverse; }
+    .bubble-avatar {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fff;
+      margin-top: 2px;
+    }
+    .bubble {
+      max-width: 72%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .bubble.user {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      border-radius: 14px 4px 14px 14px;
+    }
+    .bubble.bot {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 4px 14px 14px 14px;
+    }
+    .bubble-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted-2);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+    .bubble-row.user .bubble-label { text-align: right; }
+    .bubble-time {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted-2);
+      margin-top: 4px;
+      padding: 0 4px;
+    }
+    .bubble-row.user .bubble-time { text-align: right; }
+    .sources-row {
+      padding: 0 40px;
+    }
+    .sources-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--brand-bg);
+      border: 1px solid var(--brand-border);
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 980px) {
+      .filters-panel { grid-template-columns: 1fr 1fr; }
+      .main-grid { grid-template-columns: 1fr; }
+      .sessions-list { max-height: 50vh; }
+      .viewer-panel { min-height: 60vh; }
+    }
+    @media (max-width: 640px) {
+      .topbar { padding: 0 16px; }
+      .page { padding: 16px; }
+      .filters-panel { grid-template-columns: 1fr; padding: 14px 16px; }
+      .session-meta { grid-template-columns: 1fr; }
+      .topbar-sep, .topbar-page { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Topbar ── -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-logo">QAI</div>
+      <span class="topbar-brand">RCA Technologies</span>
+      <div class="topbar-sep"></div>
+      <span class="topbar-page">Sesiones de usuarios</span>
+    </div>
+    <div class="topbar-right">
+      <span id="hello">Cargando...</span>
+      <a class="btn" href="/py.html">
+        <svg width="14" height="14" fill="none" viewBox="0 0 14 14"><path d="M8.5 2L3.5 7l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Volver al panel
+      </a>
+      <button id="logoutBtn" class="btn btn-danger">Salir</button>
+    </div>
+  </header>
+
+  <!-- ── Page ── -->
+  <div class="page">
+
+    <!-- Header -->
+    <div class="page-header">
+      <h1 class="page-title">Sesiones de usuarios</h1>
+      <p class="page-sub">Supervisa todas las conversaciones de la plataforma en tiempo real.</p>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-panel">
+      <div class="filter-group">
+        <label class="filter-label" for="userFilter">Usuario</label>
+        <input id="userFilter" class="filter-input" type="text" placeholder="Nombre o email..." autocomplete="off" />
+      </div>
+      <div class="filter-group">
+        <label class="filter-label" for="botFilter">Bot</label>
+        <input id="botFilter" class="filter-input" type="text" placeholder="Nombre o ID del bot..." autocomplete="off" />
+      </div>
+      <label class="filter-check-wrap" for="hideUnknown">
+        <input id="hideUnknown" type="checkbox" checked />
+        <span class="filter-check-label">Ocultar desconocidos</span>
+      </label>
+      <button id="refreshBtn" class="btn">
+        <svg width="14" height="14" fill="none" viewBox="0 0 14 14"><path d="M12 7A5 5 0 1 1 7 2c1.5 0 2.8.65 3.75 1.68" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M11 2v3h-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Recargar
+      </button>
+    </div>
+
+    <!-- Main content -->
+    <div class="main-grid">
+
+      <!-- Sessions column -->
+      <div class="sessions-col">
+        <div class="col-header">
+          <span class="col-title">Conversaciones</span>
+          <span id="sessionCount" class="col-count">—</span>
+        </div>
+        <div id="sessionsBox" class="sessions-list"></div>
+      </div>
+
+      <!-- Viewer column -->
+      <div class="viewer-col">
+        <div class="viewer-panel" id="viewerPanel">
+          <div id="viewerPlaceholder" class="viewer-placeholder">
+            <svg width="48" height="48" fill="none" viewBox="0 0 48 48">
+              <rect x="4" y="8" width="40" height="32" rx="6" stroke="currentColor" stroke-width="2"/>
+              <path d="M14 18h20M14 24h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <div class="viewer-placeholder-title">Selecciona una sesión</div>
+            <div class="viewer-placeholder-sub">Haz clic en "Ver mensajes" para revisar una conversación.</div>
+          </div>
+
+          <div id="viewerContent" style="display:none; display:none; flex-direction:column; flex:1;">
+            <div class="viewer-header">
+              <div id="vAvatar" class="viewer-avatar">?</div>
+              <div class="viewer-meta">
+                <div id="vUser" class="viewer-user">—</div>
+                <div id="vSession" class="viewer-session">—</div>
+              </div>
+              <div id="vCount" class="viewer-count">0 mensajes</div>
+            </div>
+            <div id="msgArea" class="msg-area"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    let me = null;
+    let bots = [];
+    let sessions = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    /* ── Avatar colors ── */
+    const AVATAR_COLORS = [
+      ["#6366f1","#4f46e5"], ["#8b5cf6","#7c3aed"], ["#06b6d4","#0891b2"],
+      ["#10b981","#059669"], ["#f59e0b","#d97706"], ["#ef4444","#dc2626"],
+      ["#ec4899","#db2777"], ["#14b8a6","#0d9488"]
+    ];
+    function avatarColor(str) {
+      let h = 0;
+      for (const c of String(str || "?")) h = (h * 31 + c.charCodeAt(0)) & 0xffffffff;
+      return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length];
+    }
+    function avatarInitials(name, email) {
+      const src = (name || email || "?").trim();
+      const words = src.split(/\s+/);
+      if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+      return src.slice(0, 2).toUpperCase();
+    }
+    function avatarStyle(str) {
+      const [a, b] = avatarColor(str);
+      return `background: linear-gradient(135deg, ${a}, ${b});`;
+    }
+
+    function escapeHtml(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function fetchJson(url, opts) {
+      const res = await fetch(url, opts);
+      const txt = await res.text();
+      let data = {};
+      try { data = txt ? JSON.parse(txt) : {}; } catch {}
+      if (!res.ok) throw new Error(data.error || txt || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function loadMe() {
+      me = await fetchJson("/api/me");
+      if (String(me?.role || "").toLowerCase() !== "admin") {
+        window.location.href = "/py.html";
+        return;
+      }
+      $("hello").textContent = `${me.name || me.email} · Admin`;
+    }
+
+    async function loadBots() {
+      const data = await fetchJson("/api/gw/bots");
+      bots = Array.isArray(data.items) ? data.items : [];
+    }
+
+    function botNameById(botId) {
+      const b = bots.find((x) => x.botId === botId);
+      return b?.name || botId || "Sin nombre";
+    }
+
+    async function loadSessions() {
+      const data = await fetchJson("/api/admin/chat-sessions");
+      sessions = Array.isArray(data.items) ? data.items : [];
+      renderSessions();
+    }
+
+    function renderSessions() {
+      const uf = $("userFilter").value.trim().toLowerCase();
+      const bf = $("botFilter").value.trim().toLowerCase();
+      const hide = $("hideUnknown").checked;
+
+      const filtered = sessions.filter((it) => {
+        const email = String(it.userEmail || "").toLowerCase();
+        const name  = String(it.userName  || "").toLowerCase();
+        const botId = String(it.botId     || "").toLowerCase();
+        const botName = botNameById(it.botId).toLowerCase();
+        if (hide && (!email || email === "desconocido")) return false;
+        if (uf && !(email.includes(uf) || name.includes(uf))) return false;
+        if (bf && !(botId.includes(bf) || botName.includes(bf))) return false;
+        return true;
+      });
+
+      $("sessionCount").textContent = `${filtered.length}`;
+      const box = $("sessionsBox");
+
+      if (!filtered.length) {
+        box.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">🔍</div>
+            <div class="empty-text">Sin resultados para ese filtro</div>
+          </div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map((it) => {
+        const who  = (it.userName || "").trim() || it.userEmail || "desconocido";
+        const email = it.userEmail || "desconocido";
+        const botName = botNameById(it.botId);
+        const when = it.lastAt ? new Date(Number(it.lastAt)).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "—";
+        const msgs = Number(it.messages || 0);
+        const initials = avatarInitials(it.userName, email);
+        const style = avatarStyle(email);
+        return `
+          <div class="session-card" data-sid="${escapeHtml(it.sessionId || "")}" data-email="${escapeHtml(email)}">
+            <div class="session-top">
+              <div class="avatar" style="${style}">${escapeHtml(initials)}</div>
+              <div class="session-info">
+                <div class="session-name">${escapeHtml(who)}</div>
+                <div class="session-email">${escapeHtml(email)}</div>
+              </div>
+            </div>
+            <div class="session-meta">
+              <div class="meta-item"><strong>Bot:</strong> ${escapeHtml(botName)}</div>
+              <div class="meta-item"><strong>Sesión:</strong> ${escapeHtml((it.sessionId || "").slice(0, 12))}…</div>
+            </div>
+            <div class="session-footer">
+              <span class="msg-badge">
+                <svg width="11" height="11" fill="none" viewBox="0 0 11 11"><path d="M1 2.5A1.5 1.5 0 012.5 1h6A1.5 1.5 0 0110 2.5v4A1.5 1.5 0 018.5 8H7l-1.5 2L4 8H2.5A1.5 1.5 0 011 6.5v-4z" stroke="currentColor" stroke-width="1"/></svg>
+                ${msgs} mensajes
+              </span>
+              <span class="time-badge">${escapeHtml(when)}</span>
+              <button class="view-btn" data-sid="${escapeHtml(it.sessionId || "")}" data-email="${escapeHtml(email)}">Ver →</button>
+            </div>
+          </div>`;
+      }).join("");
+
+      box.querySelectorAll(".view-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const sid = btn.getAttribute("data-sid") || "";
+          const em  = btn.getAttribute("data-email") || "";
+          box.querySelectorAll(".session-card").forEach((c) => c.classList.remove("active"));
+          btn.closest(".session-card")?.classList.add("active");
+          loadMessages(sid, em);
+        });
+      });
+
+      box.querySelectorAll(".session-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          const sid = card.getAttribute("data-sid") || "";
+          const em  = card.getAttribute("data-email") || "";
+          box.querySelectorAll(".session-card").forEach((c) => c.classList.remove("active"));
+          card.classList.add("active");
+          loadMessages(sid, em);
+        });
+      });
+    }
+
+    async function loadMessages(sessionId, userEmail) {
+      const qp = userEmail && userEmail !== "desconocido"
+        ? `?userEmail=${encodeURIComponent(userEmail)}`
+        : "";
+      const data = await fetchJson(`/api/admin/chat-sessions/${encodeURIComponent(sessionId)}/messages${qp}`);
+
+      /* Update viewer header */
+      const initials = avatarInitials(data.userName, data.userEmail);
+      const vstyle = avatarStyle(data.userEmail || data.sessionId);
+      $("vAvatar").style.cssText = vstyle;
+      $("vAvatar").textContent = initials;
+      $("vUser").textContent   = data.userEmail || "desconocido";
+      $("vSession").textContent = `ID: ${data.sessionId || ""}`;
+      $("vCount").textContent  = `${Number(data.count || 0)} mensajes`;
+
+      /* Render messages */
+      const msgs = Array.isArray(data.messages) ? data.messages : [];
+      const area = $("msgArea");
+
+      if (!msgs.length) {
+        area.innerHTML = `<div class="empty-state"><div class="empty-icon">💬</div><div class="empty-text">Sin mensajes en esta sesión</div></div>`;
+      } else {
+        area.innerHTML = msgs.map((m) => {
+          const ts = m.createdAt ? new Date(Number(m.createdAt)).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "";
+          const userInitials = avatarInitials(data.userName, data.userEmail);
+          const botInitials  = "AI";
+          const userStyle    = avatarStyle(data.userEmail || "user");
+          const botStyle     = `background: linear-gradient(135deg, #10b981, #059669);`;
+
+          const hasSources = Array.isArray(m.assistantSources) && m.assistantSources.length;
+          return `
+            <div class="msg-pair">
+              ${m.userMessage ? `
+                <div>
+                  <div class="bubble-label" style="text-align:right;padding-right:40px;">Usuario</div>
+                  <div class="bubble-row user">
+                    <div class="bubble-avatar" style="${escapeHtml(userStyle)}">${escapeHtml(userInitials)}</div>
+                    <div class="bubble user">${escapeHtml(m.userMessage)}</div>
+                  </div>
+                  ${ts ? `<div class="bubble-time" style="text-align:right;padding-right:40px;">${escapeHtml(ts)}</div>` : ""}
+                </div>` : ""}
+              ${m.assistantMessage ? `
+                <div>
+                  <div class="bubble-label" style="padding-left:40px;">Asistente</div>
+                  <div class="bubble-row bot">
+                    <div class="bubble-avatar" style="${escapeHtml(botStyle)}">${botInitials}</div>
+                    <div class="bubble bot">${escapeHtml(m.assistantMessage)}</div>
+                  </div>
+                  ${hasSources ? `
+                    <div class="sources-row" style="margin-top:6px;">
+                      <span class="sources-tag">
+                        <svg width="10" height="10" fill="none" viewBox="0 0 10 10"><path d="M1 5h8M1 2h5M1 8h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                        ${m.assistantSources.map((s) => escapeHtml(s)).join(", ")}
+                      </span>
+                    </div>` : ""}
+                  ${ts ? `<div class="bubble-time" style="padding-left:40px;">${escapeHtml(ts)}</div>` : ""}
+                </div>` : ""}
+            </div>`;
+        }).join("");
+      }
+
+      /* Show viewer */
+      $("viewerPlaceholder").style.display = "none";
+      const vc = $("viewerContent");
+      vc.style.display = "flex";
+      vc.style.flexDirection = "column";
+      vc.style.flex = "1";
+
+      /* Scroll to bottom */
+      setTimeout(() => { area.scrollTop = area.scrollHeight; }, 50);
+    }
+
+    /* ── Events ── */
+    $("refreshBtn").addEventListener("click", loadSessions);
+    $("userFilter").addEventListener("input", renderSessions);
+    $("botFilter").addEventListener("input", renderSessions);
+    $("hideUnknown").addEventListener("change", renderSessions);
+    $("logoutBtn").addEventListener("click", async () => {
+      try { await fetch("/auth/logout", { method: "POST", credentials: "include" }); } catch {}
+      window.location.href = "/";
+    });
+
+    /* ── Init ── */
+    (async function init() {
+      try {
+        await loadMe();
+        await Promise.all([loadBots(), loadSessions()]);
+      } catch (e) {
+        alert(`Error al cargar: ${e.message}`);
+      }
+    })();
+  </script>
+</body>
+</html>

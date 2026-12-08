@@ -1,0 +1,122 @@
+#############################################################################
+# Redis — cache de respuestas
+#
+# Almacenamiento de BLOQUES de la rubrica: su volumen persistente se respalda
+# en un disco EBS gp3 a traves de la StorageClass del cluster.
+#
+# Responde al requisito de control de costos del caso (HU-08 del proyecto):
+# cada invocacion al modelo cuesta, y en una caja municipal muchas consultas
+# se repiten —los mismos requisitos de credito, la misma normativa—. Servir
+# una respuesta repetida desde cache evita pagarla dos veces.
+#
+# Es un StatefulSet y no un Deployment porque la identidad del pod y su
+# volumen deben mantenerse juntos entre reinicios.
+#############################################################################
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: qai
+  labels:
+    app: redis
+spec:
+  clusterIP: None # headless: el StatefulSet da nombre estable al pod
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: qai
+  labels:
+    app: redis
+spec:
+  serviceName: redis
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: redis
+
+  template:
+    metadata:
+      labels:
+        app: redis
+        proyecto: cloud-demo
+    spec:
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999 # usuario redis de la imagen oficial
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          imagePullPolicy: IfNotPresent
+
+          args:
+            - "--maxmemory"
+            - "192mb"
+            # Al llenarse, descarta lo menos usado recientemente. Es el
+            # comportamiento correcto para una cache: perder entradas frias no
+            # rompe nada, quedarse sin memoria si.
+            - "--maxmemory-policy"
+            - "allkeys-lru"
+            - "--save"
+            - "900 1" # una instantanea si hubo cambios en 15 min
+            - "--appendonly"
+            - "no" # es cache: no merece el costo de escritura continua
+
+          ports:
+            - name: redis
+              containerPort: 6379
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi # algo por encima de maxmemory, para el proceso
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          volumeMounts:
+            - name: datos
+              mountPath: /data
+
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 10
+            periodSeconds: 15
+
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 3
+            periodSeconds: 10
+
+  volumeClaimTemplates:
+    - metadata:
+        name: datos
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # En AWS la clase por defecto del cluster apunta a EBS gp3; en kind,
+        # al provisionador local. El manifiesto no cambia entre entornos.
+        resources:
+          requests:
+            storage: 1Gi

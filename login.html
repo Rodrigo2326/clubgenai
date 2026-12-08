@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QAI Studio | Iniciar sesión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --brand:   #6366f1;
+      --brand-2: #8b5cf6;
+      --brand-3: #06b6d4;
+      --bg:      #07091a;
+      --surface: rgba(12, 16, 38, 0.75);
+      --border:  rgba(255, 255, 255, 0.09);
+      --text:    #f1f5f9;
+      --muted:   #94a3b8;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      min-height: 100vh;
+      font-family: "Manrope", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      overflow: hidden;
+    }
+
+    /* ── Animated background ── */
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      will-change: transform;
+    }
+    .orb-1 {
+      width: 700px; height: 600px;
+      background: radial-gradient(circle at 40% 40%, #6366f1, #4f46e5 60%, transparent);
+      top: -320px; left: -200px;
+      opacity: 0.45;
+      animation: drift1 22s ease-in-out infinite alternate;
+    }
+    .orb-2 {
+      width: 600px; height: 540px;
+      background: radial-gradient(circle at 60% 60%, #8b5cf6, #7c3aed 60%, transparent);
+      bottom: -280px; right: -160px;
+      opacity: 0.38;
+      animation: drift2 18s ease-in-out infinite alternate;
+    }
+    .orb-3 {
+      width: 380px; height: 320px;
+      background: radial-gradient(circle at 50% 50%, #06b6d4, #0891b2 60%, transparent);
+      top: 50%; right: 15%;
+      opacity: 0.18;
+      animation: drift1 28s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes drift1 {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(28px, 22px) scale(1.06); }
+    }
+    @keyframes drift2 {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(-22px, 18px) scale(1.04); }
+    }
+
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.055) 1px, transparent 1px);
+      background-size: 28px 28px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Card ── */
+    .card {
+      position: relative;
+      z-index: 2;
+      width: min(500px, 96vw);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      padding: 44px 40px 36px;
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.06) inset,
+        0 40px 120px rgba(0, 0, 0, 0.65),
+        0 0 90px rgba(99, 102, 241, 0.12);
+      animation: cardIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(28px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0)    scale(1); }
+    }
+
+    /* ── Logo ── */
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+    .logo-icon {
+      width: 52px; height: 52px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+      letter-spacing: -0.5px;
+      box-shadow:
+        0 8px 28px rgba(99, 102, 241, 0.55),
+        0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+    }
+    .logo-name {
+      font-size: 20px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .logo-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    /* ── Headings ── */
+    h1 {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      color: #f8fafc;
+      margin-bottom: 12px;
+    }
+    .desc {
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.65;
+      font-weight: 500;
+      margin-bottom: 28px;
+    }
+
+    /* ── Feature pills ── */
+    .features {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 32px;
+    }
+    .feat {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+      transition: border-color 0.2s, background 0.2s;
+      cursor: default;
+    }
+    .feat:hover {
+      border-color: rgba(99, 102, 241, 0.45);
+      background: rgba(99, 102, 241, 0.1);
+      color: #e2e8f0;
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-blue   { background: #6366f1; box-shadow: 0 0 6px #6366f188; }
+    .dot-violet { background: #8b5cf6; box-shadow: 0 0 6px #8b5cf688; }
+    .dot-teal   { background: #06b6d4; box-shadow: 0 0 6px #06b6d488; }
+
+    /* ── Divider ── */
+    .sep {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+      margin-bottom: 28px;
+    }
+
+    /* ── Google button ── */
+    .google-btn {
+      width: 100%;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.97);
+      color: #1e293b;
+      font-family: "Manrope", sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow:
+        0 4px 20px rgba(0, 0, 0, 0.32),
+        0 1px 4px rgba(0, 0, 0, 0.2);
+      letter-spacing: 0.01em;
+      user-select: none;
+    }
+    .google-btn:hover {
+      background: #fff;
+      transform: translateY(-2px);
+      box-shadow:
+        0 10px 36px rgba(0, 0, 0, 0.42),
+        0 3px 8px rgba(0, 0, 0, 0.2);
+    }
+    .google-btn:active {
+      transform: translateY(0);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    .google-icon {
+      width: 20px; height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* ── Error ── */
+    .error {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.1);
+      color: #fca5a5;
+      font-size: 14px;
+      font-weight: 600;
+      animation: cardIn 0.3s ease both;
+    }
+    .error.show { display: flex; }
+    .error-icon { flex-shrink: 0; }
+
+    /* ── Footer ── */
+    .foot {
+      margin-top: 22px;
+      text-align: center;
+      color: #475569;
+      font-size: 12.5px;
+      line-height: 1.65;
+      font-weight: 500;
+    }
+
+    /* ── Mobile ── */
+    @media (max-width: 520px) {
+      .card  { padding: 32px 22px 28px; border-radius: 22px; }
+      h1     { font-size: 26px; }
+      .desc  { font-size: 14px; }
+      .google-btn { height: 52px; font-size: 15px; }
+      .logo-icon  { width: 44px; height: 44px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <main class="card">
+
+    <div id="errBox" class="error" role="alert">
+      <svg class="error-icon" width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="7.5" stroke="currentColor"/>
+        <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      Error al autenticar con Google. Intenta nuevamente.
+    </div>
+
+    <div class="logo">
+      <div class="logo-icon">QAI</div>
+      <div>
+        <div class="logo-name">RCA Technologies</div>
+        <div class="logo-sub">AI Studio Platform</div>
+      </div>
+    </div>
+
+    <h1>Tu plataforma de<br>chatbots empresariales</h1>
+    <p class="desc">
+      Crea, configura y despliega asistentes de IA con RAG, control de acceso y gestión completa desde un solo panel.
+    </p>
+
+    <div class="features">
+      <div class="feat"><span class="dot dot-blue"></span>RAG + Bedrock</div>
+      <div class="feat"><span class="dot dot-violet"></span>Control de acceso</div>
+      <div class="feat"><span class="dot dot-teal"></span>Escalable en AWS</div>
+    </div>
+
+    <div class="sep"></div>
+
+    <a class="google-btn" href="/auth/google">
+      <svg class="google-icon" viewBox="0 0 18 18" aria-hidden="true">
+        <path fill="#EA4335" d="M9 3.48c1.69 0 2.83.73 3.48 1.34l2.54-2.54C13.46.82 11.42 0 9 0 5.48 0 2.44 2.02.96 4.96l2.98 2.31C4.66 5.1 6.62 3.48 9 3.48z"/>
+        <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84c-.21 1.12-.84 2.07-1.79 2.71v2.25h2.9c1.7-1.57 2.69-3.88 2.69-6.6z"/>
+        <path fill="#FBBC05" d="M3.94 10.73a5.41 5.41 0 010-3.46V5.02H.96a9 9 0 000 8.06l2.98-2.35z"/>
+        <path fill="#34A853" d="M9 18c2.42 0 4.45-.8 5.94-2.2l-2.9-2.25c-.8.54-1.84.86-3.04.86-2.38 0-4.4-1.61-5.12-3.77L.96 12.98A9 9 0 009 18z"/>
+        <path fill="none" d="M0 0h18v18H0z"/>
+      </svg>
+      Continuar con Google
+    </a>
+
+    <p class="foot">
+      Al continuar aceptas los términos de uso y privacidad de RCA Technologies.
+    </p>
+
+  </main>
+
+  <script>
+    const hasError = new URLSearchParams(window.location.search).get("error");
+    if (hasError) document.getElementById("errBox").classList.add("show");
+  </script>
+</body>
+</html>

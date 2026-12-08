@@ -1,0 +1,106 @@
+{
+  "typography": {
+    "font_family": "Plus Jakarta Sans, Inter, sans-serif",
+    "weights": {
+      "light": "300",
+      "normal": "400",
+      "medium": "500",
+      "semibold": "600",
+      "bold": "700",
+      "extrabold": "800"
+    },
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight",
+      "h3": "text-xl sm:text-2xl tracking-tight",
+      "body": "text-base leading-relaxed text-slate-300",
+      "caption": "text-xs sm:text-sm text-cyan-400 font-mono tracking-wider uppercase"
+    }
+  },
+  "colors": {
+    "theme": "dark",
+    "archetype": "Enterprise SaaS & AI Platform",
+    "primary": "#0F172A",
+    "electric_blue": "#0066FF",
+    "cyan": "#00F0FF",
+    "white": "#FFFFFF",
+    "gray": "#94A3B8",
+    "dark_navy": "#0B0F19",
+    "surface": "#111827",
+    "surface_border": "rgba(0, 240, 255, 0.2)",
+    "violet_accent": "#8B5CF6",
+    "forbidden_color": "#7351B7"
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-xl bg-slate-950/80 border border-cyan-500/20",
+    "shadows": "shadow-[0_0_30px_rgba(0,102,255,0.15)]",
+    "grid_pattern": "radial-gradient(circle at 50% 50%, rgba(0, 240, 255, 0.05) 0%, transparent 80%)"
+  },
+  "components": [
+    {
+      "name": "LandingHeader",
+      "path": "src/components/LandingHeader.js",
+      "description": "Navigation bar with SCI Consultores branding, links to capabilities, process, knowledge base, profiles, and CTA button to open the existing AGENTE COMERCIO INTERNACIONAL UI."
+    },
+    {
+      "name": "HeroSection",
+      "path": "src/components/HeroSection.js",
+      "description": "Hero section with headline, value proposition, and interactive mockup of the customs AI agent interface."
+    },
+    {
+      "name": "ComplexitySection",
+      "path": "src/components/ComplexitySection.js",
+      "description": "Showcasing the multi-variable complexity of foreign trade, customs, and global compliance regulations."
+    },
+    {
+      "name": "CapabilitiesSection",
+      "path": "src/components/CapabilitiesSection.js",
+      "description": "Detailed grid of agent features: HS code classification, tariff calculation, customs clearance, and real-time regulations."
+    },
+    {
+      "name": "WorkflowSection",
+      "path": "src/components/WorkflowSection.js",
+      "description": "Step-by-step how it works workflow from document ingestion to precise AI response with legal citations."
+    },
+    {
+      "name": "KnowledgeBaseSection",
+      "path": "src/components/KnowledgeBaseSection.js",
+      "description": "Highlighting connected legal frameworks (AFIP/ARCA, Aduana, Mercosur, Incoterms 2020, WCO)."
+    },
+    {
+      "name": "DocumentAnalysisDemo",
+      "path": "src/components/DocumentAnalysisDemo.js",
+      "description": "Interactive showcase of PDF document extraction and citation references."
+    },
+    {
+      "name": "EnterpriseProfiles",
+      "path": "src/components/EnterpriseProfiles.js",
+      "description": "Tailored solutions for Importers, Customs Brokers, Legal Counsel, and Logistics Directors."
+    },
+    {
+      "name": "CtaFooter",
+      "path": "src/components/CtaFooter.js",
+      "description": "High-impact final CTA and professional enterprise footer with SCI Consultores copyright."
+    },
+    {
+      "name": "AgentDrawer",
+      "path": "src/components/AgentDrawer.js",
+      "description": "Seamless drawer/modal embedding the existing AGENTE COMERCIO INTERNACIONAL with chat, document upload, and knowledge base citations without modifying existing logic."
+    }
+  ],
+  "grids": {
+    "bento_mode": "grid-cols-1 md:grid-cols-12 gap-6",
+    "dashboard_mode": "grid-cols-1 md:grid-cols-4 gap-4"
+  },
+  "motion": {
+    "entrance": "framer-motion initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}",
+    "hover": "transition-all duration-300 hover:scale-[1.01] hover:border-cyan-400/50"
+  },
+  "accessibility": {
+    "data_testid_required": true,
+    "contrast_ratio": "APCA compliant for dark mode (>4.5:1 text contrast)",
+    "focus_states": "focus:ring-2 focus:ring-cyan-400 focus:outline-none"
+  },
+  "image_urls": [],
+  "instructions_to_main_agent": "Create a stunning, high-performance Landing Page at / for SCI Consultores' AGENTE COMERCIO INTERNACIONAL. Use Navy Dark (#0B0F19), Electric Blue (#0066FF), Cyan (#00F0FF), White, and Slate Gray with subtle Violet accents. Ensure data-testid attributes on all interactive elements. Embed the actual agent inside a modal or drawer when clicking 'Acceder al Agente' or 'Iniciar Asistente', preserving existing routes and chat/document logic."
+}

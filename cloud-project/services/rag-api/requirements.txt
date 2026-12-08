@@ -1,0 +1,17 @@
+# Dependencias del ADAPTADOR. Son codigo nuevo.
+#
+# El handler de la Lambda no aporta ninguna: la Fase 0 confirmo que solo usa
+# boto3 y la libreria estandar (ver docs/00-descubrimiento.md §3). En Lambda,
+# boto3 viene con el runtime; en un contenedor hay que instalarlo, y se fija la
+# version para que el comportamiento no cambie bajo nuestros pies.
+
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+prometheus-client==0.21.1
+
+# Validacion del JWT del user pool de demostracion.
+PyJWT[crypto]==2.10.1
+httpx==0.28.1
+
+# Unica dependencia que necesita el handler copiado.
+boto3==1.35.90

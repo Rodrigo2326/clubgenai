@@ -1,0 +1,18 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LeerConfiguracionDeBots",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:Query",
+        "dynamodb:Scan"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:us-east-1:<AWS_ACCOUNT_ID>:table/qai-bots",
+        "arn:aws:dynamodb:us-east-1:<AWS_ACCOUNT_ID>:table/qai-bots/index/*"
+      ]
+    }
+  ]
+}

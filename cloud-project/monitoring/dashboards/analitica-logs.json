@@ -1,0 +1,445 @@
+{
+  "uid": "qai-analitica",
+  "title": "QAI - Analitica de logs",
+  "description": "Resultados del job de Spark leidos desde PostgreSQL. Alimenta las decisiones de negocio: que ampliar, que cachear y que retirar.",
+  "tags": [
+    "qai",
+    "cmica",
+    "spark"
+  ],
+  "timezone": "America/Lima",
+  "editable": true,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "DS",
+        "label": "Origen de datos",
+        "type": "datasource",
+        "query": "postgres",
+        "current": {},
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Resumen del periodo analizado",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "title": "Consultas procesadas",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT SUM(consultas) AS \"consultas\" FROM cache_por_area;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Total de eventos de auditoria que proceso el job de Spark."
+    },
+    {
+      "id": 3,
+      "title": "Tasa de acierto de cache",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(100.0 * SUM(aciertos) / NULLIF(SUM(consultas),0), 1) AS \"acierto\"\nFROM cache_por_area;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "green",
+                "value": 45
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Cada acierto de cache es una invocacion al modelo que no se paga. El ahorro en dinero esta en costo_por_area.ahorro_estimado_cache_usd."
+    },
+    {
+      "id": 4,
+      "title": "Latencia media",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(SUM(media_ms * consultas) / NULLIF(SUM(consultas),0)) AS \"ms\"\nFROM latencia_por_area_hora;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Media ponderada por numero de consultas, no media de medias."
+    },
+    {
+      "id": 5,
+      "title": "Bloqueos por guardrail",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT SUM(bloqueadas) AS \"bloqueos\" FROM guardrail_por_area;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Consultas detenidas por las reglas de cumplimiento."
+    },
+    {
+      "id": 6,
+      "title": "Por area de negocio",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "title": "Consultas por area",
+      "type": "barchart",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT area, consultas FROM cache_por_area ORDER BY consultas DESC;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Identifica que area concentra la demanda y deberia priorizarse en la ampliacion de la base de conocimiento."
+    },
+    {
+      "id": 8,
+      "title": "Latencia y cache por area",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT c.area                       AS \"Area\",\n       c.consultas                  AS \"Consultas\",\n       c.tasa_acierto_pct           AS \"% cache\",\n       c.latencia_media_cache_ms    AS \"Cache (ms)\",\n       c.latencia_media_modelo_ms   AS \"Modelo (ms)\",\n       g.bloqueadas                 AS \"Bloqueos\"\nFROM cache_por_area c\nLEFT JOIN guardrail_por_area g ON g.area = c.area\nORDER BY c.consultas DESC;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "title": "Preguntas y documentos",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "title": "Las 20 preguntas mas repetidas",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT area                 AS \"Area\",\n       pregunta_hash        AS \"Huella de la pregunta\",\n       veces                AS \"Veces\",\n       usuarios_distintos   AS \"Usuarios\",\n       costo_acumulado_usd  AS \"Costo acumulado (USD)\"\nFROM preguntas_repetidas\nORDER BY veces DESC\nLIMIT 20;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "El log guarda la huella de la pregunta, no su texto: las consultas pueden contener datos del cliente. Son las candidatas a respuesta precalculada."
+    },
+    {
+      "id": 11,
+      "title": "Documentos nunca citados",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT documento AS \"Documento\", area AS \"Area\"\nFROM uso_documentos\nWHERE nunca_citado\nORDER BY area, documento;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Documentos del catalogo que ninguna respuesta cito. O estan mal indexados, o sobran."
+    },
+    {
+      "id": 12,
+      "title": "Evolucion temporal",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "title": "Consultas por hora del dia",
+      "type": "barchart",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT hora, SUM(consultas) AS consultas\nFROM latencia_por_area_hora\nGROUP BY hora\nORDER BY hora;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "description": "Suma de todas las areas. El pico en horario de atencion es el que dimensiona el HPA."
+    },
+    {
+      "id": 14,
+      "title": "Costo estimado por area",
+      "type": "piechart",
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "${DS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT area, costo_total_usd FROM costo_por_area ORDER BY costo_total_usd DESC;",
+          "datasource": {
+            "type": "postgres",
+            "uid": "${DS}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Reparto del gasto de inferencia, para cargarlo a cada centro de costo."
+    }
+  ],
+  "annotations": {
+    "list": []
+  }
+}

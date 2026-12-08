@@ -1,0 +1,143 @@
+#############################################################################
+# Job de ingesta documental
+#
+# Ejecuta el handler de qai-ingest-docs —copiado sin modificar, igual que el
+# de chat— para indexar en la base de conocimiento de demostracion los
+# documentos de normativa ficticia de CAJA MUNICIPAL ICA.
+#
+# Es un Job y no un Deployment porque es una tarea que termina: se lanza una
+# vez al montar el entorno y vuelve a lanzarse solo si cambian los documentos.
+#
+# Ejecutar:  make ingest
+# Relanzar:  kubectl -n qai delete job ingest-docs && make ingest
+#############################################################################
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingest-evento
+  namespace: qai
+data:
+  # El evento que recibiria la Lambda desde API Gateway. El adaptador lo lee
+  # de aqui y se lo entrega al handler con el formato de payload 2.0 que la
+  # Fase 0 identifico (ver docs/00-descubrimiento.md §4).
+  evento.json: |
+    {
+      "body": "{\"botId\":\"demo-creditos\",\"prefijo\":\"normativa/\"}",
+      "pathParameters": {"botId": "demo-creditos"},
+      "requestContext": {"http": {"method": "POST"}}
+    }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ingest-docs
+  namespace: qai
+  labels:
+    app: ingest-docs
+spec:
+  backoffLimit: 2
+  # Se autodestruye una hora despues de terminar: no deja pods completados
+  # ocupando la cuota del namespace.
+  ttlSecondsAfterFinished: 3600
+
+  template:
+    metadata:
+      labels:
+        app: ingest-docs
+        proyecto: cloud-demo
+    spec:
+      restartPolicy: Never
+      serviceAccountName: rag-api # mismos permisos: S3, DynamoDB y Bedrock
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: ingest
+          # La MISMA imagen que rag-api: contiene el adaptador y el runtime.
+          # Lo unico que cambia es que se invoca el handler de ingesta en
+          # lugar de levantar el servidor HTTP.
+          image: qai/rag-api:dev
+          imagePullPolicy: IfNotPresent
+
+          command: ["python", "-c"]
+          args:
+            - |
+              # Invocacion directa del handler, sin servidor HTTP de por medio.
+              # Es el equivalente a una invocacion asincrona de Lambda.
+              import json, os, sys
+              sys.path.insert(0, "/opt/qai/ingest")
+              sys.path.insert(0, "/opt/adaptador")
+
+              from evento import ContextoLambda
+              import lambda_function
+
+              with open("/etc/ingesta/evento.json") as f:
+                  evento = json.load(f)
+
+              print("Lanzando ingesta de la normativa de CAJA MUNICIPAL ICA...")
+              print("Evento:", json.dumps(evento)[:200])
+
+              resultado = lambda_function.lambda_handler(
+                  evento, ContextoLambda("qai-ingest-docs", 300000)
+              )
+
+              print("Resultado:", json.dumps(resultado, default=str)[:600])
+
+              codigo = resultado.get("statusCode", 500) if isinstance(resultado, dict) else 500
+              if codigo >= 400:
+                  print(f"La ingesta devolvio codigo {codigo}", file=sys.stderr)
+                  sys.exit(1)
+
+              print("Ingesta lanzada correctamente. La sincronizacion de la "
+                    "base de conocimiento continua en segundo plano.")
+
+          env:
+            - name: NOMBRE_FUNCION
+              value: qai-ingest-docs
+            - name: AWS_REGION
+              value: us-east-1
+            # botocore lee AWS_DEFAULT_REGION, no AWS_REGION. Lambda define
+            # las dos; aqui hay que declararlas a mano o los clientes creados
+            # sin region_name fallan con NoRegionError (lo hace qai-ingest-docs).
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+
+          envFrom:
+            - configMapRef:
+                name: rag-api-config
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          volumeMounts:
+            - name: evento
+              mountPath: /etc/ingesta
+              readOnly: true
+            - name: temporal
+              mountPath: /tmp
+
+      volumes:
+        - name: evento
+          configMap:
+            name: ingest-evento
+        - name: temporal
+          emptyDir:
+            sizeLimit: 200Mi

@@ -1,0 +1,40 @@
+#############################################################################
+# Cluster local con kind
+#
+# Reproduce la topologia de AWS —un nodo de control y dos trabajadores— para
+# que los manifiestos se validen contra la misma forma que tendran en la nube,
+# incluidos los topologySpreadConstraints por zona.
+#
+# Las etiquetas de zona se ponen a mano: kind no tiene zonas de verdad, pero
+# el programador las trata igual, asi que el reparto de replicas se comporta
+# como en AWS.
+#
+# Coste: cero. Es lo que permite validar los pasos 3 a 5 sin encender nada.
+#############################################################################
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: qai-demo
+
+nodes:
+  - role: control-plane
+    labels:
+      topology.kubernetes.io/zone: us-east-1a
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      # Expone el Ingress en localhost para poder probarlo con curl y k6.
+      - containerPort: 30080
+        hostPort: 8081
+        protocol: TCP
+
+  - role: worker
+    labels:
+      topology.kubernetes.io/zone: us-east-1a
+
+  - role: worker
+    labels:
+      topology.kubernetes.io/zone: us-east-1b

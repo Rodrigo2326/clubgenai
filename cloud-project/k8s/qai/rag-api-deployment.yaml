@@ -1,0 +1,161 @@
+#############################################################################
+# rag-api — Deployment
+#
+# Tres replicas repartidas entre zonas de disponibilidad. Es la pieza que
+# resuelve el segundo problema del caso: la caja tiene hoy un unico servidor
+# fisico, y aqui cualquier replica puede caer sin que el servicio se detenga.
+#############################################################################
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rag-api
+  namespace: qai
+  labels:
+    app: rag-api
+# En EKS aqui iria la anotacion de IRSA. k3s no lo soporta: los permisos los
+# aporta el rol de instancia del nodo, acotado por ARN a los recursos de demo
+# (ver infra/iam.tf y docs/01-arquitectura.md).
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-api
+  namespace: qai
+  labels:
+    app: rag-api
+    proyecto: cloud-demo
+spec:
+  replicas: 3
+  revisionHistoryLimit: 2
+
+  selector:
+    matchLabels:
+      app: rag-api
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0 # no bajar de 3 durante un despliegue
+
+  template:
+    metadata:
+      labels:
+        app: rag-api
+        proyecto: cloud-demo
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+
+    spec:
+      serviceAccountName: rag-api
+      automountServiceAccountToken: false # el pod no llama al API de Kubernetes
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
+      # Reparte las replicas entre zonas. Si una zona entera cae, el servicio
+      # sigue en pie: es la demostracion de tolerancia a fallos que pide el
+      # modulo 4.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: rag-api
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: rag-api
+
+      containers:
+        - name: rag-api
+          image: qai/rag-api:dev # lo sustituye el Makefile por la URL de ECR
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          env:
+            - name: NOMBRE_FUNCION
+              value: qai-chat-core
+            - name: AWS_REGION
+              value: us-east-1
+            # botocore lee AWS_DEFAULT_REGION, no AWS_REGION. Lambda define
+            # las dos; aqui hay que declararlas a mano o los clientes creados
+            # sin region_name fallan con NoRegionError (lo hace qai-ingest-docs).
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+            - name: NIVEL_LOG
+              value: INFO
+
+          # Las mismas variables que usa la Lambda, apuntando a recursos de
+          # DEMO. Los nombres coinciden para que el handler no note la
+          # diferencia; los valores no apuntan a nada de produccion.
+          envFrom:
+            - configMapRef:
+                name: rag-api-config
+
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+              ephemeral-storage: 100Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+              ephemeral-storage: 500Mi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          # El unico punto de escritura. La imagen no escribe fuera de aqui.
+          volumeMounts:
+            - name: temporal
+              mountPath: /tmp
+
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 3
+            failureThreshold: 20 # hasta 60 s para importar el handler
+
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 2
+
+      volumes:
+        - name: temporal
+          emptyDir:
+            sizeLimit: 500Mi
+
+      # Margen para que una peticion en curso contra el modelo termine antes
+      # de que el pod muera. Importa en la prueba de caos: sin esto, matar un
+      # pod cortaria respuestas a medias.
+      terminationGracePeriodSeconds: 45

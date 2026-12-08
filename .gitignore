@@ -1,0 +1,34 @@
+# Dependencias
+node_modules/
+__pycache__/
+*.pyc
+
+# Credenciales y configuracion local: nunca deben subirse
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials
+.aws/
+
+# Estado de Terraform: contiene valores sensibles
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!ejemplo.tfvars
+
+# Acceso a clusteres
+kubeconfig*.yaml
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Artefactos compilados: no se versionan
+build/
+dist/
+.next/
+*.tsbuildinfo

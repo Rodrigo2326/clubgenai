@@ -1,0 +1,121 @@
+#############################################################################
+# Spark — nodo maestro
+#
+# Coordina el cluster: reparte las tareas entre los workers y expone la UI
+# donde se ven los jobs, el DAG de cada stage y los executors.
+#############################################################################
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-master
+  namespace: spark
+  labels:
+    app: spark
+    componente: master
+spec:
+  type: ClusterIP
+  selector:
+    app: spark
+    componente: master
+  ports:
+    - name: cluster # puerto por el que se unen los workers
+      port: 7077
+      targetPort: cluster
+    - name: ui # Spark UI del maestro
+      port: 8080
+      targetPort: ui
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-master
+  namespace: spark
+  labels:
+    app: spark
+    componente: master
+spec:
+  replicas: 1 # el maestro es unico por diseno en modo standalone
+
+  selector:
+    matchLabels:
+      app: spark
+      componente: master
+
+  template:
+    metadata:
+      labels:
+        app: spark
+        componente: master
+        proyecto: cloud-demo
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics/master/prometheus"
+
+    spec:
+      automountServiceAccountToken: false
+
+      # IMPRESCINDIBLE. Kubernetes inyecta por defecto una variable por cada
+      # Service existente, con el formato <NOMBRE>_PORT=tcp://ip:puerto. Como
+      # el Service se llama spark-master, inyecta SPARK_MASTER_PORT, que es
+      # justo la variable que Spark lee esperando un numero entero. El
+      # resultado es NumberFormatException y el maestro no arranca nunca.
+      enableServiceLinks: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 185 # usuario spark de la imagen oficial
+        fsGroup: 185
+
+      containers:
+        - name: master
+          image: qai/spark:dev
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - /opt/spark/bin/spark-class
+            - org.apache.spark.deploy.master.Master
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "7077"
+            - --webui-port
+            - "8080"
+
+          ports:
+            - name: cluster
+              containerPort: 7077
+            - name: ui
+              containerPort: 8080
+
+          env:
+            - name: SPARK_NO_DAEMONIZE
+              value: "true"
+            - name: SPARK_MASTER_HOST
+              value: spark-master
+
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: ui
+            initialDelaySeconds: 15
+            periodSeconds: 10
+
+          livenessProbe:
+            tcpSocket:
+              port: cluster
+            initialDelaySeconds: 30
+            periodSeconds: 20

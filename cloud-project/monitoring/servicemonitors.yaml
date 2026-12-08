@@ -1,0 +1,134 @@
+#############################################################################
+# ServiceMonitor — que debe raspar Prometheus
+#
+# Sin estos objetos Prometheus se instala pero no recoge nada de la
+# aplicacion: solo veria metricas del propio cluster. Son los que conectan el
+# modulo 2 (contenedores) con el modulo 4 (observabilidad).
+#############################################################################
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rag-api
+  namespace: monitoring
+  labels:
+    release: monitoreo
+spec:
+  namespaceSelector:
+    matchNames: [qai]
+
+  selector:
+    matchLabels:
+      app: rag-api
+
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s
+---
+#############################################################################
+# Spark expone sus metricas por el PrometheusServlet configurado en la imagen
+# (ver spark/Dockerfile). El maestro las publica en una ruta distinta a la de
+# los workers, de ahi los dos ServiceMonitor.
+#############################################################################
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: spark-master
+  namespace: monitoring
+  labels:
+    release: monitoreo
+spec:
+  namespaceSelector:
+    matchNames: [spark]
+
+  selector:
+    matchLabels:
+      app: spark
+      componente: master
+
+  endpoints:
+    - port: ui
+      path: /metrics/master/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: spark-worker
+  namespace: monitoring
+  labels:
+    release: monitoreo
+spec:
+  namespaceSelector:
+    matchNames: [spark]
+
+  selector:
+    matchLabels:
+      app: spark
+      componente: worker
+
+  endpoints:
+    - port: ui
+      path: /metrics/prometheus
+      interval: 30s
+---
+#############################################################################
+# Reglas de alerta
+#
+# Traducen a umbrales los tres problemas del caso. No notifican a ningun
+# sitio (alertmanager esta desactivado): su valor es aparecer en Grafana
+# durante la sustentacion, sobre todo al ejecutar las pruebas de caos.
+#############################################################################
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: reglas-qai
+  namespace: monitoring
+  labels:
+    release: monitoreo
+spec:
+  groups:
+    - name: disponibilidad
+      rules:
+        - alert: RagApiSinReplicas
+          expr: kube_deployment_status_replicas_available{deployment="rag-api",namespace="qai"} < 2
+          for: 1m
+          labels:
+            severity: critica
+          annotations:
+            resumen: "Menos de 2 replicas de rag-api disponibles"
+            descripcion: "El PodDisruptionBudget exige 2. Revisar nodos y eventos del Deployment."
+
+        - alert: TasaDeErrorAlta
+          expr: |
+            sum(rate(ragapi_peticiones_total{codigo=~"5.."}[5m]))
+            / sum(rate(ragapi_peticiones_total[5m])) > 0.05
+          for: 2m
+          labels:
+            severity: alta
+          annotations:
+            resumen: "Mas del 5 % de las respuestas son error de servidor"
+
+    - name: rendimiento
+      rules:
+        - alert: LatenciaP95Alta
+          expr: |
+            histogram_quantile(0.95, sum(rate(ragapi_latencia_segundos_bucket[5m])) by (le)) > 3
+          for: 3m
+          labels:
+            severity: media
+          annotations:
+            resumen: "La latencia p95 supera los 3 segundos"
+            descripcion: "Es el umbral comprometido en la prueba de carga con k6."
+
+        - alert: EscaladoAlLimite
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{horizontalpodautoscaler="rag-api"}
+            >= kube_horizontalpodautoscaler_spec_max_replicas{horizontalpodautoscaler="rag-api"}
+          for: 5m
+          labels:
+            severity: media
+          annotations:
+            resumen: "El HPA llego a su maximo de replicas"
+            descripcion: "Si persiste, ampliar maxReplicas o el grupo de escalado de nodos."

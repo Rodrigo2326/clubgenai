@@ -1,0 +1,56 @@
+#############################################################################
+# Interfaces web de Spark
+#
+# Ninguna se expone fuera del cluster: se consultan con port-forward.
+#
+#   kubectl -n spark port-forward svc/spark-master    8080:8080  # maestro
+#   kubectl -n spark port-forward svc/spark-ui-driver 4040:4040  # DAG del job
+#   kubectl -n spark port-forward svc/spark-worker-ui 8081:8081  # un worker
+#
+# Para la sustentacion, lo que hay que capturar esta en 4040 mientras el job
+# corre: la lista de jobs, el DAG de cada stage, la pestana Storage con el
+# DataFrame cacheado y Executors mostrando los 2 workers. La UI del driver
+# desaparece en cuanto el job termina, asi que el port-forward tiene que
+# abrirse ANTES de lanzar "make spark-run".
+#############################################################################
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-ui-driver
+  namespace: spark
+  labels:
+    app: spark
+    componente: driver
+spec:
+  type: ClusterIP
+  # El driver vive en el pod del maestro: "make spark-run" ejecuta
+  # spark-submit dentro de ese pod en modo cliente, asi que el 4040 lo abre
+  # ese mismo contenedor. Por eso el selector apunta al maestro y no a un
+  # pod propio.
+  selector:
+    app: spark
+    componente: master
+  ports:
+    - name: driver-ui
+      port: 4040
+      targetPort: 4040
+      protocol: TCP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-worker-ui
+  namespace: spark
+  labels:
+    app: spark
+    componente: worker
+spec:
+  type: ClusterIP
+  selector:
+    app: spark
+    componente: worker
+  ports:
+    - name: ui
+      port: 8081
+      targetPort: ui

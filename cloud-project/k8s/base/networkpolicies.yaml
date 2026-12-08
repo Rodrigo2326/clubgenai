@@ -1,0 +1,244 @@
+#############################################################################
+# Politicas de red
+#
+# Modelo de denegacion por defecto: se corta todo el trafico del namespace y
+# despues se abre unicamente lo que hace falta. Es el equivalente dentro del
+# cluster a la segmentacion en subredes publicas y privadas de la VPC.
+#
+# NOTA SOBRE k3s: flannel, la red por defecto de k3s, NO aplica NetworkPolicy.
+# Hay que instalar k3s con "--flannel-backend=none" y Calico, o desplegar
+# kube-router. El Makefile instala Calico en el paso "k8s-red". Sin eso los
+# manifiestos se aceptan pero no surten efecto, que seria peor que no tenerlos:
+# daria una falsa sensacion de aislamiento.
+#############################################################################
+
+# --- qai: denegar todo por defecto -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: denegar-todo
+  namespace: qai
+spec:
+  podSelector: {} # todos los pods del namespace
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# --- Resolucion de nombres (sin esto no funciona nada) ---------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: permitir-dns
+  namespace: qai
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# --- Entrada del Ingress hacia rag-api --------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: permitir-ingress-hacia-ragapi
+  namespace: qai
+spec:
+  podSelector:
+    matchLabels:
+      app: rag-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # Traefik, el controlador de Ingress que trae k3s.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# --- Prometheus puede raspar /metrics ---------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: permitir-prometheus
+  namespace: qai
+spec:
+  podSelector:
+    matchLabels:
+      app: rag-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# --- rag-api puede hablar con Redis -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: permitir-ragapi-hacia-redis
+  namespace: qai
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: rag-api
+      ports:
+        - protocol: TCP
+          port: 6379
+---
+# --- Salida hacia los servicios de AWS --------------------------------------
+# Bedrock, DynamoDB, S3 y Cognito se alcanzan por HTTPS. Se excluyen los
+# rangos privados para que un pod comprometido no pueda recorrer la red
+# interna, y se deja fuera 169.254.169.254 (metadatos de la instancia).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: permitir-salida-aws
+  namespace: qai
+spec:
+  podSelector:
+    matchLabels:
+      app: rag-api
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.169.254/32
+      ports:
+        - protocol: TCP
+          port: 443
+    # Credenciales de la instancia (IMDSv2, puerto 80).
+    #
+    # En EKS esta regla NO deberia existir: con IRSA el pod recibe su propio
+    # rol por un token proyectado y el acceso a los metadatos se bloquea a
+    # proposito. k3s no tiene IRSA, asi que la unica fuente de credenciales
+    # del pod es el perfil de la instancia, y se alcanza por aqui.
+    #
+    # El rol al que llega esta acotado por ARN a los recursos de la demo
+    # (ver infra/iam.tf), de modo que lo que obtiene un pod comprometido es
+    # el mismo acceso que ya tiene el nodo, no la cuenta entera.
+    - to:
+        - ipBlock:
+            cidr: 169.254.169.254/32
+      ports:
+        - protocol: TCP
+          port: 80
+    # Redis vive dentro del cluster.
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - protocol: TCP
+          port: 6379
+---
+#############################################################################
+# spark: los nodos del cluster Spark hablan entre si y salen a S3 y PostgreSQL
+#############################################################################
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: denegar-todo
+  namespace: spark
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: permitir-interno-spark
+  namespace: spark
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector: {} # cualquier pod del namespace spark
+  egress:
+    # Entre nodos del cluster Spark.
+    - to:
+        - podSelector: {}
+    # DNS.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # S3 (lectura de logs, escritura de resultados en Parquet).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32
+      ports:
+        - protocol: TCP
+          port: 443
+    # Credenciales de la instancia. Mismo motivo que en qai: sin IRSA, el
+    # job de Spark necesita IMDS para escribir en S3.
+    - to:
+        - ipBlock:
+            cidr: 169.254.169.254/32
+      ports:
+        - protocol: TCP
+          port: 80
+    # PostgreSQL, dentro de la VPC.
+    - to:
+        - ipBlock:
+            cidr: 10.20.0.0/16
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+# Prometheus raspa las metricas de Spark.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: permitir-prometheus
+  namespace: spark
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring

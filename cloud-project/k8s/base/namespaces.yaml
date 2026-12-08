@@ -1,0 +1,42 @@
+#############################################################################
+# Espacios de nombres
+#
+# Tres, uno por dominio, para que las cuotas y las politicas de red se puedan
+# aplicar por separado:
+#
+#   qai         la API del chatbot y Redis
+#   spark       el cluster de procesamiento distribuido
+#   monitoring  Prometheus y Grafana
+#############################################################################
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: qai
+  labels:
+    proyecto: cloud-demo
+    curso: servicios-cloud
+    entorno: demo
+    caso: caja-municipal-ica
+    dominio: aplicacion
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: spark
+  labels:
+    proyecto: cloud-demo
+    curso: servicios-cloud
+    entorno: demo
+    caso: caja-municipal-ica
+    dominio: procesamiento
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    proyecto: cloud-demo
+    curso: servicios-cloud
+    entorno: demo
+    caso: caja-municipal-ica
+    dominio: observabilidad

@@ -1,0 +1,23 @@
+#############################################################################
+# rag-api — PodDisruptionBudget
+#
+# Garantiza que nunca queden menos de 2 replicas disponibles ante
+# interrupciones VOLUNTARIAS: drenar un nodo, actualizar el cluster, reducir
+# el grupo de escalado.
+#
+# Matiz importante para la sustentacion: el PDB NO protege de interrupciones
+# involuntarias. Si se termina una instancia (prueba de caos 03), el nodo
+# desaparece sin preguntar y el PDB no lo impide; lo que ocurre entonces es
+# que el Deployment reprograma los pods perdidos en los nodos restantes.
+# El PDB si actua cuando se drena un nodo ordenadamente.
+#############################################################################
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rag-api
+  namespace: qai
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: rag-api

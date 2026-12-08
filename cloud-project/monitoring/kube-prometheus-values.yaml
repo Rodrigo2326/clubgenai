@@ -1,0 +1,220 @@
+#############################################################################
+# kube-prometheus-stack — valores del entorno de demostracion
+#
+# Modulo 4 del enunciado: base de series temporales (Prometheus) y paneles
+# (Grafana). Responde al tercer problema del caso: hoy la caja no mide
+# latencia, disponibilidad ni costo.
+#
+# Instalacion:
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm upgrade --install monitoreo prometheus-community/kube-prometheus-stack \
+#     --version 66.3.1 -n monitoring -f monitoring/kube-prometheus-values.yaml
+#
+# Los recursos estan recortados para caber en la cuota del namespace (1 CPU y
+# 2 GiB de peticiones) y en un cluster de tres nodos t3.medium.
+#############################################################################
+
+fullnameOverride: monitoreo
+
+#############################################################################
+# Prometheus — base de series temporales
+#############################################################################
+prometheus:
+  prometheusSpec:
+    # 3 dias bastan: el entorno se destruye despues de cada sesion.
+    retention: 3d
+    retentionSize: 4GB
+
+    # 15s para que el HPA y la prueba de carga se vean con detalle en los
+    # paneles. Ojo: es menor que el scrapeTimeout por defecto de algunos
+    # ServiceMonitor del propio chart, y el operador los rechaza por
+    # incoherentes (lo hizo con el de Grafana). Por eso mas abajo se le
+    # baja el timeout explicitamente.
+    scrapeInterval: 15s
+    evaluationInterval: 30s
+
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 800m
+        memory: 1536Mi
+
+    # Almacenamiento de BLOQUES: volumen EBS gp3 a traves de la StorageClass
+    # por defecto del cluster.
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
+
+    # Sin estos tres en false, el operador solo vigilaria los ServiceMonitor
+    # que lleven la etiqueta del propio chart, y los nuestros se ignorarian
+    # en silencio: Prometheus arrancaria sin raspar nada de qai ni de spark.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+    # Permite descubrir objetivos en todos los namespaces del proyecto.
+    serviceMonitorNamespaceSelector: {}
+    podMonitorNamespaceSelector: {}
+
+#############################################################################
+# Grafana — paneles
+#############################################################################
+grafana:
+  enabled: true
+
+  # Su scrapeTimeout por defecto es 30s, mayor que el scrapeInterval
+  # global de 15s: el operador rechazaba el ServiceMonitor entero y la
+  # alerta PrometheusOperatorRejectedResources se disparaba.
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    scrapeTimeout: 10s
+
+  # Credenciales de un entorno efimero que se destruye el mismo dia. Aun asi
+  # el servicio no se expone fuera del cluster: se accede con port-forward.
+  adminPassword: cmica-demo
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 400m
+      memory: 512Mi
+
+  persistence:
+    enabled: true
+    size: 2Gi
+
+  service:
+    type: ClusterIP # sin exponer: kubectl -n monitoring port-forward svc/monitoreo-grafana 3000:80
+
+  # Carga automatica de los paneles de monitoring/dashboards/
+  sidecar:
+    # Sin esto, los dos sidecar (dashboards y datasources) heredan el
+    # limite por defecto del LimitRange: 1Gi cada uno, 2Gi de la cuota
+    # para dos procesos que solo copian ficheros. Esa es la razon de que
+    # la cuota de monitoring se quedara sin sitio.
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+
+  # PostgreSQL como origen de datos: ahi escribe sus resultados el job de
+  # Spark, y de ahi salen los paneles de analitica de logs.
+  additionalDataSources:
+    - name: AnaliticaAuditoria
+      type: postgres
+      access: proxy
+      url: REEMPLAZAR_ENDPOINT_POSTGRES:5432
+      database: analitica
+      user: qaidemo
+      secureJsonData:
+        password: REEMPLAZAR_CONTRASENA
+      jsonData:
+        sslmode: require
+        postgresVersion: 1700
+
+#############################################################################
+# Componentes que no aportan a esta demostracion
+#
+# Se desactivan por una razon concreta, no por ahorrar sin mas: cada uno
+# consume CPU y memoria de una cuota ajustada, y ninguno aparece en la rubrica.
+#############################################################################
+
+# Las alertas se demuestran con AWS Budgets y con los paneles; un gestor de
+# alertas completo anadiria dos pods sin aportar nada evaluable.
+alertmanager:
+  enabled: false
+
+# En k3s el plano de control no expone estas metricas como pods raspables:
+# los componentes corren dentro del binario de k3s. Dejarlos activos produce
+# objetivos permanentemente caidos en Prometheus, que confunden al revisar.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# Estos si se mantienen: son el origen de las metricas de CPU, RAM, pods y
+# nodos que pide el panel de cluster.
+nodeExporter:
+  enabled: true
+kubeStateMetrics:
+  enabled: true
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 30m
+      memory: 48Mi
+    limits:
+      cpu: 100m
+      memory: 96Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 30m
+      memory: 96Mi
+    limits:
+      cpu: 150m
+      memory: 192Mi
+
+prometheusOperator:
+  # El recargador va de sidecar en el pod de Prometheus. Mismo caso que
+  # los de Grafana: sin limites explicitos se come 1Gi de la cuota.
+  prometheusConfigReloader:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+  # Los dos Jobs que generan el certificado del webhook de admision no traen
+  # resources en el chart. Con un LimitRange en el namespace, Kubernetes les
+  # asigna el limite maximo por defecto (1Gi cada uno), la cuota de monitoring
+  # se queda sin sitio y los Jobs no llegan a crearse nunca:
+  #
+  #   Error creating: pods "monitoreo-admission-create-..." is forbidden:
+  #   exceeded quota: cuota-monitoring, requested: limits.memory=1Gi,
+  #   used: limits.memory=5856Mi, limited: limits.memory=6Gi
+  #
+  # El hook post-install se queda esperando y "helm install" acaba en failed
+  # aunque todo lo demas este funcionando. Son dos contenedores que ejecutan
+  # kubectl una vez: 64Mi les sobra.
+  admissionWebhooks:
+    patch:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

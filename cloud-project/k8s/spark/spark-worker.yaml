@@ -1,0 +1,131 @@
+#############################################################################
+# Spark — nodos trabajadores
+#
+# DOS replicas, como exige el enunciado. Son los que ejecutan las tareas: al
+# repartirse el procesamiento de los logs de auditoria entre dos maquinas se
+# demuestra lo que el servidor unico de la caja no puede hacer.
+#
+# SPARK_WORKER_CORES y SPARK_WORKER_MEMORY deben ser coherentes con los
+# limites del contenedor. Si se le dijera a Spark que dispone de mas memoria
+# de la que permite el limite, el kernel mataria el proceso por OOM en mitad
+# del job — un fallo dificil de diagnosticar porque Spark solo informa de que
+# el executor "se perdio".
+#############################################################################
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-worker
+  namespace: spark
+  labels:
+    app: spark
+    componente: worker
+spec:
+  replicas: 2
+
+  # Sustituir en lugar de solapar. La ResourceQuota del namespace limita la
+  # CPU a 3 nucleos: con el maestro y dos workers ya se consumen 2,5, de modo
+  # que un pod adicional durante la actualizacion no cabria y el despliegue se
+  # quedaria bloqueado indefinidamente.
+  #
+  # Es la decision correcta y no un apano: los workers de Spark no guardan
+  # estado, el maestro detecta que uno se fue y redistribuye sus tareas. Subir
+  # la cuota para permitir el solapamiento debilitaria justo lo que el modulo
+  # 2 debe demostrar.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+
+  selector:
+    matchLabels:
+      app: spark
+      componente: worker
+
+  template:
+    metadata:
+      labels:
+        app: spark
+        componente: worker
+        proyecto: cloud-demo
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: "/metrics/prometheus"
+
+    spec:
+      automountServiceAccountToken: false
+
+      # Por el mismo motivo que en el maestro: evita que Kubernetes inyecte
+      # variables SPARK_*_PORT con formato de URL que Spark interpreta mal.
+      enableServiceLinks: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 185
+        fsGroup: 185
+
+      # Reparte los workers entre nodos distintos: si cae un nodo, no se van
+      # los dos a la vez. Es lo que hace util la prueba de caos 02.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              componente: worker
+
+      containers:
+        - name: worker
+          image: qai/spark:dev
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - /opt/spark/bin/spark-class
+            - org.apache.spark.deploy.worker.Worker
+            - spark://spark-master:7077
+            - --webui-port
+            - "8081"
+
+          ports:
+            - name: ui
+              containerPort: 8081
+
+          env:
+            - name: SPARK_NO_DAEMONIZE
+              value: "true"
+            # Coherente con limits.cpu = 1
+            - name: SPARK_WORKER_CORES
+              value: "1"
+            # Por debajo de limits.memory = 2Gi: el resto queda para la JVM
+            # fuera del heap y para el propio proceso del worker.
+            - name: SPARK_WORKER_MEMORY
+              value: "1400m"
+
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: ui
+            initialDelaySeconds: 20
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: ui
+            initialDelaySeconds: 40
+            periodSeconds: 20
+            failureThreshold: 3

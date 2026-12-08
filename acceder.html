@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RCA Technologies | Acceder al agente</title>
+  <meta name="description" content="Accede al agente de IA para comercio exterior de RCA Technologies. Crea tu cuenta o inicia sesión con Google." />
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Mismos tokens que la landing (App.css) para que la transicion
+       desde "Consultar al agente" no se note como un salto de producto. */
+    :root{
+      --ink:#0b0f19;
+      --cyan:#00e5ee;
+      --blue:#2775ff;
+      --slate:#8ea0b9;
+      --line:rgba(148,163,184,.16);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      background:var(--ink);
+      color:#fff;
+      font-family:'Plus Jakarta Sans',sans-serif;
+      display:flex;
+      flex-direction:column;
+      position:relative;
+      overflow-x:hidden;
+    }
+    a{color:inherit;text-decoration:none}
+
+    /* Rejilla y halo del hero, para que el fondo sea el mismo lenguaje. */
+    .bg-grid{
+      position:fixed;inset:0;pointer-events:none;
+      background-image:
+        linear-gradient(rgba(0,229,238,.045) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(0,229,238,.045) 1px,transparent 1px);
+      background-size:80px 80px;
+      -webkit-mask-image:linear-gradient(to bottom,black,transparent 85%);
+      mask-image:linear-gradient(to bottom,black,transparent 85%);
+    }
+    .bg-glow{
+      position:fixed;width:580px;height:580px;border-radius:50%;
+      background:rgba(0,102,255,.14);filter:blur(110px);
+      top:-80px;right:-140px;pointer-events:none;
+    }
+
+    .top{position:relative;z-index:1;padding:26px 5%}
+    .brand{display:inline-flex;gap:11px;align-items:center}
+    .brand-mark{
+      height:33px;width:34px;border:1px solid var(--cyan);
+      display:grid;place-items:center;position:relative;
+      color:var(--cyan);font:500 10px 'DM Mono';letter-spacing:-1px;
+    }
+    .brand-mark i{position:absolute;width:5px;height:5px;background:var(--cyan);bottom:-3px;right:-3px}
+    .brand strong,.brand small{display:block}
+    .brand strong{font-size:12px;letter-spacing:.04em}
+    .brand small{font:10px 'DM Mono';color:var(--slate);letter-spacing:.09em;margin-top:2px}
+
+    .main{
+      position:relative;z-index:1;flex:1;
+      display:flex;align-items:center;justify-content:center;
+      padding:20px 24px 60px;
+    }
+    .card{width:100%;max-width:430px}
+
+    .eyebrow{
+      font:500 10px 'DM Mono';color:var(--cyan);letter-spacing:.16em;
+      display:flex;align-items:center;gap:10px;
+    }
+    .eyebrow-line{width:27px;height:1px;background:currentColor}
+
+    h1{
+      font-size:clamp(28px,4.4vw,38px);line-height:1.1;letter-spacing:-.05em;
+      margin:18px 0 14px;font-weight:800;
+    }
+    h1 em{font-style:normal;color:var(--cyan)}
+    .lede{color:#aebbcf;font-size:14px;line-height:1.7;margin:0 0 30px}
+
+    /* Aviso de error del callback de Google. Oculto por defecto; el script
+       del final lo muestra solo si la URL trae ?error=. */
+    .alert{
+      display:none;gap:10px;align-items:flex-start;
+      border:1px solid rgba(255,138,138,.35);background:rgba(255,80,80,.08);
+      color:#ffc9c9;font-size:12px;line-height:1.6;padding:12px 14px;margin-bottom:22px;
+    }
+    .alert.show{display:flex}
+    .alert svg{flex:none;margin-top:1px}
+
+    /* Boton de Google: blanco y con el logotipo oficial, que es lo que la
+       gente reconoce. Esquinas rectas para no romper con la landing. */
+    .google-btn{
+      display:flex;align-items:center;justify-content:center;gap:12px;
+      width:100%;padding:15px 20px;
+      background:#fff;color:#1f2430;
+      border:1px solid #fff;
+      font-family:inherit;font-size:13px;font-weight:700;letter-spacing:.01em;
+      cursor:pointer;
+      transition:transform .25s,box-shadow .25s,background-color .25s;
+    }
+    .google-btn:hover{transform:translateY(-2px);background:#f1f5fb;box-shadow:0 12px 28px rgba(0,0,0,.35)}
+    .google-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+
+    .note{
+      border-left:2px solid var(--blue);
+      background:rgba(39,117,255,.07);
+      padding:14px 16px;margin:26px 0 0;
+    }
+    .note p{margin:0;color:#b9c6da;font-size:12px;line-height:1.75}
+    .note p + p{margin-top:9px}
+    .note b{color:#fff;font-weight:700}
+
+    .divider{
+      display:flex;align-items:center;gap:14px;
+      margin:28px 0 20px;color:#4f617b;font:10px 'DM Mono';letter-spacing:.14em;
+    }
+    .divider:before,.divider:after{content:'';flex:1;height:1px;background:var(--line)}
+
+    .trust{display:flex;flex-direction:column;gap:9px;color:#73839b;font-size:10.5px}
+    .trust span{display:flex;align-items:center;gap:7px}
+    .trust svg{color:var(--cyan);flex:none}
+
+    .back{
+      display:inline-flex;align-items:center;gap:8px;margin-top:30px;
+      color:var(--slate);font-size:11px;transition:color .25s;
+    }
+    .back:hover{color:#fff}
+
+    .foot{
+      position:relative;z-index:1;
+      border-top:1px solid var(--line);padding:20px 5%;
+      font:9px 'DM Mono';color:#52627a;
+    }
+
+    @media (max-width:520px){
+      .top{padding:20px 22px}
+      .main{padding:10px 22px 48px}
+      h1{font-size:28px}
+    }
+    @media (prefers-reduced-motion:reduce){
+      *{transition:none!important}
+      .google-btn:hover{transform:none}
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="brand-mark"><span>RCA</span><i></i></span>
+      <span><strong>RCA Technologies</strong><small>AI Trade Intelligence</small></span>
+    </a>
+  </header>
+
+  <main class="main">
+    <div class="card">
+      <div class="eyebrow"><span class="eyebrow-line"></span> ACCESO AL AGENTE</div>
+
+      <h1>Entra al agente de <em>comercio exterior</em></h1>
+      <p class="lede">
+        Un solo paso, tengas cuenta o no. Continúa con Google y accedes
+        directamente al agente.
+      </p>
+
+      <div class="alert" id="alert" role="alert">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path>
+        </svg>
+        <span id="alert-text"></span>
+      </div>
+
+      <a class="google-btn" href="/auth/google" data-testid="google-login-button">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.600v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/>
+          <path fill="#34A853" d="M24 46c6 0 11-2 14.6-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.5 2.1-5.8 0-10.6-3.9-12.4-9.1H4.3v5.7C7.9 41.1 15.4 46 24 46z"/>
+          <path fill="#FBBC05" d="M11.6 28.1c-.4-1.3-.7-2.7-.7-4.1s.3-2.8.7-4.1v-5.7H4.3C2.8 17.1 2 20.4 2 24s.8 6.9 2.3 9.8l7.3-5.7z"/>
+          <path fill="#EA4335" d="M24 10.8c3.3 0 6.2 1.1 8.5 3.3l6.3-6.3C35 4.2 30 2 24 2 15.4 2 7.9 6.9 4.3 14.2l7.3 5.7c1.8-5.2 6.6-9.1 12.4-9.1z"/>
+        </svg>
+        Continuar con Google
+      </a>
+
+      <div class="note">
+        <p><b>&iquest;Primera vez aquí?</b> No hay formulario de registro: al continuar con Google tu cuenta se crea sola y entras al agente en el mismo paso.</p>
+        <p><b>&iquest;Ya tienes cuenta?</b> Usa ese mismo botón con el correo de siempre y recuperas tus conversaciones.</p>
+      </div>
+
+      <div class="divider">QUE OBTIENES</div>
+
+      <div class="trust">
+        <span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Agente especializado en normativa aduanera
+        </span>
+        <span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Respuestas con referencias a la fuente
+        </span>
+        <span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Tu historial de consultas siempre disponible
+        </span>
+      </div>
+
+      <a class="back" href="/">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        Volver al inicio
+      </a>
+    </div>
+  </main>
+
+  <footer class="foot">RCA TECHNOLOGIES — AI TRADE INTELLIGENCE</footer>
+
+  <script>
+    // El callback de Google redirige aqui con ?error=... cuando algo falla.
+    // Sin esto el usuario volveria a una pantalla identica sin saber por que.
+    (function () {
+      var MENSAJES = {
+        google_auth: "No pudimos completar el acceso con Google. Vuelve a intentarlo.",
+        sesion: "Tu sesión expiró. Inicia sesión de nuevo para continuar."
+      };
+      var code = new URLSearchParams(window.location.search).get("error");
+      if (!code) return;
+      var box = document.getElementById("alert");
+      document.getElementById("alert-text").textContent =
+        MENSAJES[code] || "No pudimos completar el acceso. Vuelve a intentarlo.";
+      box.classList.add("show");
+    })();
+  </script>
+</body>
+</html>
