@@ -2,7 +2,7 @@
 
 **Plataforma SaaS que permite a cada área de una organización crear su propio asistente de IA sobre su documentación — y que responde citando las fuentes de las que extrajo cada afirmación.**
 
-En producción sobre AWS: **[clubgenai.com](https://clubgenai.com)**
+**Desplegado y operativo sobre AWS.** El entorno se enciende bajo demanda y se apaga el resto del tiempo: es la misma disciplina de costos que explica el resto de las decisiones de este repositorio, así que el dominio público no está disponible de forma permanente.
 
 ![Arquitectura](docs/img/arquitectura.png)
 
@@ -13,7 +13,7 @@ En producción sobre AWS: **[clubgenai.com](https://clubgenai.com)**
 | | |
 |---|---|
 | **Qué es** | Plataforma multi-tenant de asistentes conversacionales con RAG sobre documentación propia |
-| **Estado** | En producción, con 12 funcionalidades desplegadas |
+| **Estado** | Desplegado en AWS, con 12 funcionalidades operativas |
 | **Arquitectura** | Serverless en AWS: 18 funciones Lambda, Bedrock, DynamoDB, PostgreSQL, S3, SQS, API Gateway |
 | **Costo de operación** | ~29 USD/mes, con caché que evita el 34 % de las llamadas al modelo |
 | **Extra** | Un segundo despliegue del mismo código sobre Kubernetes, con Terraform, Spark y pruebas de caos |
